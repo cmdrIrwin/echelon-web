@@ -6,7 +6,7 @@
   <title>OZ OS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=VT323&display=swap" rel="stylesheet">
   <style>
     :root { --bg:#161616; --ink:#d6e8de; --green:#4f8a6b; --red:#ff5252; --blue:#0047b3; }
     * { box-sizing: border-box; }
@@ -16,35 +16,21 @@
     .screen { position:absolute; inset:0; display:none; }
     .screen.on { display:block; }
 
-    /* 1. Login */
-    #login.on { display:grid; place-items:center; background:radial-gradient(circle at center,#2a2a2a,#0b0b0b 75%); }
-    .box { width:min(340px, 90vw); }
-    .box h1 { color:var(--green); font-size:1.8rem; margin:0 0 4px; }
-    .box p { margin:0 0 20px; opacity:.8; }
-    label { display:block; font-size:.9rem; margin-bottom:4px; }
-    input { width:100%; padding:10px 12px; margin-bottom:14px; background:#111; color:var(--ink);
-      border:2px solid var(--green); border-radius:0; font:inherit; }
+    /* 1. Login: your login.png is the screen. The stage keeps its 16:9 shape and scales to fit any window,
+          and the two typing fields are placed over it using percentages, so they stay lined up. */
+    #login.on { display:grid; place-items:center; background:#1e1919; } /* same colour as the PNG's background */
+    #stage { position:relative; width:min(100vw, calc(100vh * 16 / 9)); aspect-ratio:16 / 9; container-type:inline-size; }
+    #stage img { display:block; width:100%; height:100%; user-select:none; -webkit-user-drag:none; }
+    .field { position:absolute; left:39%; width:34%; height:4.4%; margin:0; padding:0 .4cqw;
+      background:transparent; border:0; border-bottom:.2cqw solid transparent; border-radius:0; outline:0;
+      color:#fff; caret-color:#fff; font:400 2.4cqw/1 "VT323","Courier New",monospace; letter-spacing:0; }
+    #user { top:63.2%; }
+    #pass { top:75.6%; }
+    .field:focus, .field:focus-visible { outline:0; border-bottom-color:#538d71; } /* green underline shows which field is active */
+    .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
     input:focus-visible, button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
     button { font:inherit; cursor:pointer; background:var(--green); color:#0b0b0b; border:0; padding:10px 18px; }
     button:hover { background:var(--ink); }
-
-    /* 1b. Pixel look for the login. Swap fonts, colours and the pattern here when your art is ready. */
-    #login { font-family:"Press Start 2P","Courier New",monospace; }
-    /* Clean background with the same vignette as startup.png. The colours were measured from the PNG.
-       Lighter centre, darker edges. To make the vignette stronger, darken the later stops. */
-    #login.on {
-      background: radial-gradient(ellipse 50% 71% at 50% 50%,
-        #282928 0%, #212221 50%, #181918 70%, #0e0f0e 90%, #070807 110%, #040404 130%);
-    }
-    #login .box { width:min(380px,92vw); padding:24px; background:#0b0b0b;
-      border:4px solid var(--green); box-shadow:8px 8px 0 #000; }
-    #login h1 { font-family:inherit; font-size:1.3rem; margin:0 0 12px; }
-    #login p, #login label { font-size:.6rem; line-height:1.8; }
-    #login label { margin-bottom:8px; }
-    #login input { font-family:inherit; font-size:.7rem; border:4px solid var(--green); padding:10px; margin-bottom:18px; }
-    #login button { font-family:inherit; font-size:.7rem; border:4px solid #000; padding:10px 16px;
-      box-shadow:4px 4px 0 #000; }
-    #login button:active { transform:translate(4px,4px); box-shadow:none; }
 
     /* 2. Boot overlay. Timeline (change the seconds to taste):
           0s to 5s   black screen
@@ -102,15 +88,14 @@
 
   <!-- Login -->
   <div id="login" class="screen on" inert>
-    <div class="box">
-      <h1>OZ OS</h1>
-      <p>Larrikin L'ectronics. Please log in.</p>
-      <label for="user">User</label>
-      <input id="user" value="cmdr_irwin" autocomplete="off">
-      <label for="pass">Password</label>
-      <input id="pass" type="password" placeholder="Any password works">
-      <button id="go">Log in</button>
-    </div>
+    <form id="stage" autocomplete="off">
+      <img src="login.png" alt="OZ OS login: Echelon Researches monitored PC">
+      <label class="sr" for="user">User name</label>
+      <input class="field" id="user" name="user" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <label class="sr" for="pass">Password</label>
+      <input class="field" id="pass" name="pass" type="password" autocomplete="off">
+      <button class="sr" id="go" type="submit">Log in</button>
+    </form>
   </div>
 
   <!-- Boot screen (startup.png) -->
@@ -169,16 +154,19 @@
 
   // Login -> desktop. Any input is accepted; nothing is checked.
   function logIn() { show("desktop"); }
-  $("#go").addEventListener("click", logIn);
-  $("#pass").addEventListener("keydown", (e) => { if (e.key === "Enter") logIn(); });
+  // Enter in the user name box jumps to the password box. Enter in the password box logs in.
+  $("#user").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#pass").focus(); } });
+  $("#stage").addEventListener("submit", (e) => { e.preventDefault(); logIn(); });
   $("#shutdown").addEventListener("click", () => {
     document.querySelectorAll(".win").forEach((w) => w.classList.remove("on"));
+    $("#user").value = ""; $("#pass").value = "";
     show("login");
+    $("#user").focus();
   });
 
   // Open and close windows
-  let top = 10;
-  const raise = (w) => { w.style.zIndex = ++top; };
+  let zTop = 10;
+  const raise = (w) => { w.style.zIndex = ++zTop; };
   document.querySelectorAll(".icon").forEach((i) =>
     i.addEventListener("click", () => { const w = $("#" + i.dataset.win); w.classList.add("on"); raise(w); }));
   document.querySelectorAll("[data-close]").forEach((b) =>
