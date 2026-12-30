@@ -19,8 +19,8 @@
     /* 1. Login: your login.png is the screen. The stage keeps its 16:9 shape and scales to fit any window,
           and the two typing fields are placed over it using percentages, so they stay lined up. */
     #login.on { display:grid; place-items:center; background:#1e1919; } /* same colour as the PNG's background */
-    #stage { position:relative; width:min(100vw, calc(100vh * 16 / 9)); aspect-ratio:16 / 9; container-type:inline-size; }
-    #stage img { display:block; width:100%; height:100%; user-select:none; -webkit-user-drag:none; }
+    #stage, #stage2 { position:relative; width:min(100vw, calc(100vh * 16 / 9)); aspect-ratio:16 / 9; container-type:inline-size; }
+    #stage img, #stage2 img { display:block; width:100%; height:100%; user-select:none; -webkit-user-drag:none; }
     .field { position:absolute; left:39%; width:34%; height:4.4%; margin:0; padding:0 .4cqw;
       background:transparent; border:0; border-bottom:.2cqw solid transparent; border-radius:0; outline:0;
       color:#fff; caret-color:#fff; font:400 2.4cqw/1 "VT323","Courier New",monospace; letter-spacing:0; }
@@ -31,6 +31,19 @@
     input:focus-visible, button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
     button { font:inherit; cursor:pointer; background:var(--green); color:#0b0b0b; border:0; padding:10px 18px; }
     button:hover { background:var(--ink); }
+
+    /* 1c. After login: black cut, then loggingin.png flashes up, then the boot text scrolls, then the desktop.
+          Timings are in the script (search for "TIMING"). */
+    #cut.on { display:block; background:#000; }
+    #loggingin.on { display:grid; place-items:center; background:#1e1919; animation:flash .3s steps(1); }
+    @keyframes flash { 0%{opacity:0} 25%{opacity:1} 45%{opacity:.15} 60%{opacity:1} 100%{opacity:1} }
+    #who { position:absolute; left:42.7%; top:31.3%; height:4.4%; display:flex; align-items:center; white-space:nowrap;
+      color:#fff; font:400 2.4cqw/1 "VT323","Courier New",monospace; }
+    /* The box is exactly 11 lines tall (11 x 2.4cqw), so scrolled lines are never cut in half. */
+    #bootlog { position:absolute; left:28%; top:48.6%; width:46%; height:26.4cqw; overflow:hidden;
+      color:#fff; font:400 2cqw/2.4cqw "VT323","Courier New",monospace; white-space:pre-wrap; }
+    #bootlog .ok { color:#538d71; }
+    @media (prefers-reduced-motion: reduce) { #loggingin.on { animation:none; } }
 
     /* 2. Boot overlay. Timeline (change the seconds to taste):
           0s to 5s   black screen
@@ -98,6 +111,16 @@
     </form>
   </div>
 
+  <!-- Black cut, then the "logging in" screen -->
+  <div id="cut" class="screen"></div>
+  <div id="loggingin" class="screen">
+    <div id="stage2">
+      <img src="loggingin.png" alt="Logging in">
+      <div id="who"></div>
+      <div id="bootlog" aria-hidden="true"></div>
+    </div>
+  </div>
+
   <!-- Boot screen (startup.png) -->
   <div id="boot">
     <img src="startup.png" alt="OZ OS startup screen">
@@ -153,7 +176,67 @@
   });
 
   // Login -> desktop. Any input is accepted; nothing is checked.
-  function logIn() { show("desktop"); }
+  // TIMING (milliseconds): change these to taste.
+  const BLACK_MS = 1000;   // black screen before loggingin.png flashes up
+  const END_HOLD_MS = 900; // pause after the last line, then straight to the desktop
+
+  // The fake boot text. [text, wait before it appears (ms), ends with OK?]
+  const BOOT_LINES = [
+    ["BOOT START", 250, false],
+    ["OZ OS 1.6  LARRIKIN L'ECTRONICS  (C) 1981", 200, false],
+    ["Checking memory... 640K", 380, true],
+    ["Mounting LarrikinFS volume 0", 260, true],
+    ["Loading kernel modules", 300, true],
+    ["Starting display driver", 220, true],
+    ["Installing MonitorColourLib", 420, true],
+    ["Boot MonitorColour", 320, true],
+    ["Calibrating phosphor decay", 280, true],
+    ["Starting keyboard service", 200, true],
+    ["Starting network stack", 260, true],
+    ["Connecting to LAN Anistralia ECHELON RESEARCHES", 650, false],
+    ["Link established", 450, true],
+    ["Verifying user credentials", 420, true],
+    ["Loading user profile", 280, true],
+    ["Starting desktop", 380, true],
+  ];
+
+  let signingIn = false;
+  function logIn() {
+    if (signingIn) return;
+    signingIn = true;
+    const name = ($("#user").value.trim() || "GUEST").toUpperCase().slice(0, 28);
+    show("cut"); // cut to black
+
+    setTimeout(() => {
+      $("#who").textContent = name;
+      const log = $("#bootlog");
+      log.textContent = "";
+      show("loggingin"); // flash up the PNG
+
+      let i = 0;
+      const next = () => {
+        if (i >= BOOT_LINES.length) {
+          setTimeout(() => { show("desktop"); signingIn = false; }, END_HOLD_MS);
+          return;
+        }
+        const [text, wait, ok] = BOOT_LINES[i++];
+        setTimeout(() => {
+          const row = document.createElement("div");
+          row.textContent = text;
+          if (ok) {
+            const tag = document.createElement("span");
+            tag.className = "ok";
+            tag.textContent = "  OK";
+            row.appendChild(tag);
+          }
+          log.appendChild(row);
+          log.scrollTop = log.scrollHeight; // once the box is full, older lines scroll up
+          next();
+        }, wait);
+      };
+      setTimeout(next, 500);
+    }, BLACK_MS);
+  }
   // Enter in the user name box jumps to the password box. Enter in the password box logs in.
   $("#user").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#pass").focus(); } });
   $("#stage").addEventListener("submit", (e) => { e.preventDefault(); logIn(); });
