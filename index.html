@@ -85,10 +85,11 @@
     #dstage button { background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; cursor:pointer; }
     #dstage button:focus-visible, #dstage a:focus-visible { outline:.25cqw solid #fff; outline-offset:.2cqw; }
 
-    /* Desktop icons. Icon size is one number: change 7.9cqw (the icon PNG is 152px wide = 7.9cqw at full size). */
-    .icons { position:absolute; left:1.6%; top:1.6%; width:7.9cqw; display:grid; grid-auto-rows:max-content; row-gap:.8cqw; }
+    /* Desktop icons. Picture size is .icon img below (3.95cqw = half of the PNG's 7.9cqw full size). Each icon
+       sits in a 7.9cqw-wide slot so the names have room. */
+    .icons { position:absolute; left:1.6%; top:1.6%; width:7.9cqw; display:grid; grid-auto-rows:max-content; row-gap:1.6cqw; }
     #dstage .icon { display:block; width:100%; text-align:center; }
-    .icon img { display:block; width:100%; height:auto; }
+    .icon img { display:block; width:3.95cqw; height:auto; margin:0 auto; }
     .icon .label { display:block; margin-top:.5cqw; padding:.2cqw 0 .1cqw; text-transform:uppercase; text-shadow:.15cqw .15cqw 0 #000; }
     #dstage .icon:hover .label, #dstage .icon:focus-visible .label { background:#004aad; text-shadow:none; }
     #dstage .icon:focus-visible { outline:0; }
