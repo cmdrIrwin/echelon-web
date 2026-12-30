@@ -6,8 +6,12 @@
   <title>OZ OS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
   <style>
+    /* VT323 is served from this repo (fonts/VT323-Regular.woff2), so it works without Google Fonts. */
+    @font-face { font-family:"VT323"; font-style:normal; font-weight:400; font-display:swap;
+      src:url("fonts/VT323-Regular.woff2") format("woff2");
+      unicode-range:U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA-1FB, U+22A-22D, U+2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
     :root { --bg:#161616; --ink:#d6e8de; --green:#4f8a6b; --red:#ff5252; --blue:#0047b3; }
     * { box-sizing: border-box; }
     html, body { margin:0; height:100%; background:#0b0b0b; color:var(--ink);
@@ -24,8 +28,8 @@
     .field { position:absolute; left:39%; width:34%; height:4.4%; margin:0; padding:0 .4cqw;
       background:transparent; border:0; border-bottom:.2cqw solid transparent; border-radius:0; outline:0;
       color:#fff; caret-color:#fff; font:400 2.4cqw/1 "VT323","Courier New",monospace; letter-spacing:0; }
-    #user { top:63.2%; }
-    #pass { top:75.6%; }
+    #user { top:63.2%; text-transform:uppercase; } /* shown in capitals like your labels (the value typed is unchanged) */
+    #pass { top:calc(75.6% - .25cqw); font-size:3.6cqw; } /* VT323's dot is tiny, so the password box uses a bigger size */
     .field:focus, .field:focus-visible { outline:0; border-bottom-color:#538d71; } /* green underline shows which field is active */
     .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
     input:focus-visible, button:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
