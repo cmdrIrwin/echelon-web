@@ -4,9 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OZ OS</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
   <style>
     /* VT323 is served from this repo (fonts/VT323-Regular.woff2), so it works without Google Fonts. */
     @font-face { font-family:"VT323"; font-style:normal; font-weight:400; font-display:swap;
@@ -16,7 +13,6 @@
     * { box-sizing: border-box; }
     html, body { margin:0; height:100%; background:#0b0b0b; color:var(--ink);
       font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden; }
-    h1, h2, .title { font-family:"Michroma","Segoe UI",sans-serif; font-weight:400; }
     .screen { position:absolute; inset:0; display:none; }
     .screen.on { display:block; }
 
@@ -39,15 +35,16 @@
     /* 1c. After login: black cut, then loggingin.png flashes up, then the boot text scrolls, then the desktop.
           Timings are in the script (search for "TIMING"). */
     #cut.on { display:block; background:#000; }
-    #loggingin.on { display:grid; place-items:center; background:#1e1919; animation:flash .3s steps(1); }
-    @keyframes flash { 0%{opacity:0} 25%{opacity:1} 45%{opacity:.15} 60%{opacity:1} 100%{opacity:1} }
+    #loggingin.on { display:grid; place-items:center; background:#1e1919; }
     #who { position:absolute; left:42.7%; top:31.3%; height:4.4%; display:flex; align-items:center; white-space:nowrap;
       color:#fff; font:400 2.4cqw/1 "VT323","Courier New",monospace; }
     /* The box is exactly 11 lines tall (11 x 2.4cqw), so scrolled lines are never cut in half. */
     #bootlog { position:absolute; left:28%; top:48.6%; width:46%; height:26.4cqw; overflow:hidden;
       color:#fff; font:400 2cqw/2.4cqw "VT323","Courier New",monospace; white-space:pre-wrap; }
     #bootlog .ok { color:#538d71; }
-    @media (prefers-reduced-motion: reduce) { #loggingin.on { animation:none; } }
+
+    /* Dark flicker used between screens (driven by flickerSwitch in the script). */
+    #flicker { position:fixed; inset:0; z-index:200; background:#000; opacity:0; pointer-events:none; }
 
     /* 2. Boot overlay. Timeline (change the seconds to taste):
           0s to 5s   black screen
@@ -79,26 +76,46 @@
     }
 
     /* 3. Desktop */
-    #desktop { background:radial-gradient(circle at center,#262626,#0f0f0f 80%); }
-    .icons { position:absolute; top:20px; left:20px; display:grid; gap:18px; }
-    .icon { width:92px; text-align:center; background:none; color:var(--ink); padding:6px; }
-    .icon:hover { background:rgba(79,138,107,.25); }
-    .icon .glyph { display:block; width:44px; height:44px; margin:0 auto 6px; border:3px solid var(--green); }
-    .icon:nth-child(1) .glyph { border-color:var(--red); }
-    .icon:nth-child(3) .glyph { border-color:var(--blue); }
-    .win { position:absolute; width:min(420px, 92vw); background:var(--bg); border:2px solid var(--green); display:none; }
+    /* 3. Desktop: desktop.png is the whole screen, taskbar included. Everything on top (icons, windows, START,
+          clock) is placed with percentages / cqw, so it all scales with the picture on any window size. */
+    #desktop.on { display:grid; place-items:center; background:#1e1919; }
+    #dstage { position:relative; width:min(100vw, calc(100vh * 16 / 9)); aspect-ratio:16 / 9; container-type:inline-size; overflow:hidden;
+      font:400 2.4cqw/1 "VT323","Courier New",monospace; color:#fff; user-select:none; }
+    #dstage > img { display:block; width:100%; height:100%; user-select:none; -webkit-user-drag:none; }
+    #dstage button { background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; cursor:pointer; }
+    #dstage button:focus-visible, #dstage a:focus-visible { outline:.25cqw solid #fff; outline-offset:.2cqw; }
+
+    /* Desktop icons. Icon size is one number: change 7.9cqw (the icon PNG is 152px wide = 7.9cqw at full size). */
+    .icons { position:absolute; left:1.6%; top:1.6%; width:7.9cqw; display:grid; grid-auto-rows:max-content; row-gap:.8cqw; }
+    #dstage .icon { display:block; width:100%; text-align:center; }
+    .icon img { display:block; width:100%; height:auto; }
+    .icon .label { display:block; margin-top:.5cqw; padding:.2cqw 0 .1cqw; text-transform:uppercase; text-shadow:.15cqw .15cqw 0 #000; }
+    #dstage .icon:hover .label, #dstage .icon:focus-visible .label { background:#004aad; text-shadow:none; }
+    #dstage .icon:focus-visible { outline:0; }
+
+    /* Windows */
+    .win { position:absolute; width:34cqw; background:#1e1919; border:.4cqw solid #4a705d; display:none;
+      font-size:2cqw; line-height:1.25; box-shadow:.6cqw .6cqw 0 rgba(0,0,0,.45); }
     .win.on { display:block; }
-    .bar { display:flex; justify-content:space-between; align-items:center; padding:6px 10px;
-      background:var(--green); color:#0b0b0b; cursor:move; touch-action:none; user-select:none; }
-    .bar .title { font-size:.8rem; }
-    .bar button { padding:0 8px; background:#0b0b0b; color:var(--ink); }
-    .body { padding:16px 18px; }
-    .body p { margin:0 0 10px; }
-    .body a { color:var(--red); }
-    #taskbar { position:absolute; left:0; right:0; bottom:0; height:44px; display:flex; align-items:center;
-      justify-content:space-between; padding:0 14px; background:#0b0b0b; border-top:3px solid var(--green); }
-    #taskbar button { padding:4px 12px; }
-    #clock { font-family:"Michroma",sans-serif; font-size:.75rem; color:var(--green); }
+    #dstage .title { font-family:inherit; font-weight:400; }
+    .bar { display:flex; justify-content:space-between; align-items:center; padding:.2cqw .2cqw .2cqw 1cqw;
+      background:#4a705d; cursor:move; touch-action:none; user-select:none; text-transform:uppercase; }
+    #dstage .bar button { width:2.4cqw; height:2.4cqw; display:grid; place-items:center; background:#004aad; line-height:1; }
+    #dstage .bar button:hover { background:#ff5757; }
+    .body { padding:1.2cqw 1.5cqw 1.6cqw; user-select:text; } /* window text can be selected and copied */
+    .body p { margin:0 0 1cqw; }
+    .body p:last-child { margin-bottom:0; }
+    #dstage .body a { color:#ff5757; }
+
+    /* START button (a clickable zone over the START in the art) and its menu */
+    #start { position:absolute; left:0; top:92.9%; width:12%; height:7.1%; }
+    #dstage #start:hover { background:rgba(255,255,255,.08); }
+    #startmenu { position:absolute; left:.7%; bottom:8.5%; min-width:15cqw; display:none; background:#1e1919;
+      border:.4cqw solid #4a705d; box-shadow:.6cqw .6cqw 0 rgba(0,0,0,.45); z-index:500; }
+    #startmenu.on { display:block; }
+    #dstage #startmenu button { display:block; width:100%; text-align:left; padding:1cqw 1.4cqw; text-transform:uppercase; }
+    #dstage #startmenu button:hover, #dstage #startmenu button:focus-visible { background:#004aad; outline:0; }
+    #clock { position:absolute; right:1.4%; top:93.2%; height:6.5%; display:flex; align-items:center; }
   </style>
 </head>
 <body>
@@ -130,38 +147,43 @@
     <img src="startup.png" alt="OZ OS startup screen">
   </div>
 
-  <!-- Desktop -->
+  <!-- Desktop (desktop.png) -->
   <div id="desktop" class="screen">
-    <div class="icons">
-      <button class="icon" data-win="about"><span class="glyph"></span>About</button>
-      <button class="icon" data-win="projects"><span class="glyph"></span>Projects</button>
-      <button class="icon" data-win="lore"><span class="glyph"></span>Lore</button>
-      <button class="icon" data-win="contact"><span class="glyph"></span>Contact</button>
-    </div>
+    <div id="dstage">
+      <img src="desktop.png" alt="">
 
-    <!-- EDIT ME: change the words inside each window. -->
-    <div class="win" id="about" style="top:60px;left:140px">
-      <div class="bar"><span class="title">About</span><button data-close>x</button></div>
-      <div class="body"><p>Commander Irwin Crocky. Write a few sentences about yourself here.</p></div>
-    </div>
-    <div class="win" id="projects" style="top:100px;left:180px">
-      <div class="bar"><span class="title">Projects</span><button data-close>x</button></div>
-      <div class="body"><p>List your best work here.</p><p><a href="https://github.com/cmdrIrwin">My GitHub</a></p></div>
-    </div>
-    <div class="win" id="lore" style="top:140px;left:220px">
-      <div class="bar"><span class="title">Lore</span><button data-close>x</button></div>
-      <div class="body"><p>Welcome to the OZ OS universe. Add your stories, characters and timelines here.</p></div>
-    </div>
-    <div class="win" id="contact" style="top:180px;left:260px">
-      <div class="bar"><span class="title">Contact</span><button data-close>x</button></div>
-      <div class="body"><p>Tell people how to reach you here.</p></div>
-    </div>
+      <div class="icons">
+        <button class="icon" data-win="about"><img src="desktopfileicon.png" alt=""><span class="label">About</span></button>
+        <button class="icon" data-win="projects"><img src="desktopfileicon.png" alt=""><span class="label">Projects</span></button>
+        <button class="icon" data-win="lore"><img src="desktopfileicon.png" alt=""><span class="label">Lore</span></button>
+        <button class="icon" data-win="contact"><img src="desktopfileicon.png" alt=""><span class="label">Contact</span></button>
+      </div>
 
-    <div id="taskbar">
-      <button id="shutdown">Log out</button>
+      <!-- EDIT ME: change the words inside each window. -->
+      <div class="win" id="about" style="top:6%;left:14%">
+        <div class="bar"><span class="title">About</span><button data-close aria-label="Close">x</button></div>
+        <div class="body"><p>Commander Irwin Crocky. Write a few sentences about yourself here.</p></div>
+      </div>
+      <div class="win" id="projects" style="top:11%;left:18%">
+        <div class="bar"><span class="title">Projects</span><button data-close aria-label="Close">x</button></div>
+        <div class="body"><p>List your best work here.</p><p><a href="https://github.com/cmdrIrwin">My GitHub</a></p></div>
+      </div>
+      <div class="win" id="lore" style="top:16%;left:22%">
+        <div class="bar"><span class="title">Lore</span><button data-close aria-label="Close">x</button></div>
+        <div class="body"><p>Welcome to the OZ OS universe. Add your stories, characters and timelines here.</p></div>
+      </div>
+      <div class="win" id="contact" style="top:21%;left:26%">
+        <div class="bar"><span class="title">Contact</span><button data-close aria-label="Close">x</button></div>
+        <div class="body"><p>Tell people how to reach you here.</p></div>
+      </div>
+
+      <div id="startmenu"><button id="shutdown">Log out</button></div>
+      <button id="start" aria-label="Start menu" aria-expanded="false"></button>
       <span id="clock"></span>
     </div>
   </div>
+
+  <div id="flicker"></div>
 
 <script>
   const $ = (s) => document.querySelector(s);
@@ -204,47 +226,79 @@
     ["Starting desktop", 380, true],
   ];
 
+  // Dark flicker between screens: the picture pulses dark a few times, the screen is swapped while it is
+  // fully black, then it flickers back. Each step is [how dark (0 to 1), how long in ms]. Edit to taste.
+  const FLICKER = [[.9, 45], [.1, 40], [1, 120], [.25, 45], [.85, 50], [.1, 35], [0, 0]];
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function flickerSwitch(change, done) {
+    if (reduceMotion) { change(); if (done) done(); return; }
+    const f = $("#flicker");
+    let i = 0, swapped = false;
+    const step = () => {
+      const [dark, ms] = FLICKER[i++];
+      f.style.opacity = dark;
+      if (dark === 1 && !swapped) { swapped = true; change(); }
+      if (i < FLICKER.length) setTimeout(step, ms); else if (done) done();
+    };
+    step();
+  }
+
   let signingIn = false;
   function logIn() {
     if (signingIn) return;
     signingIn = true;
     const name = ($("#user").value.trim() || "GUEST").toUpperCase().slice(0, 28);
-    show("cut"); // cut to black
 
-    setTimeout(() => {
-      $("#who").textContent = name;
-      const log = $("#bootlog");
-      log.textContent = "";
-      show("loggingin"); // flash up the PNG
-
-      let i = 0;
-      const next = () => {
-        if (i >= BOOT_LINES.length) {
-          setTimeout(() => { show("desktop"); signingIn = false; }, END_HOLD_MS);
-          return;
-        }
-        const [text, wait, ok] = BOOT_LINES[i++];
-        setTimeout(() => {
-          const row = document.createElement("div");
-          row.textContent = text;
-          if (ok) {
-            const tag = document.createElement("span");
-            tag.className = "ok";
-            tag.textContent = "  OK";
-            row.appendChild(tag);
-          }
-          log.appendChild(row);
-          log.scrollTop = log.scrollHeight; // once the box is full, older lines scroll up
-          next();
-        }, wait);
-      };
-      setTimeout(next, 500);
-    }, BLACK_MS);
+    // login -> (dark flicker) -> black -> (dark flicker) -> loggingin
+    flickerSwitch(() => show("cut"), () => setTimeout(() => {
+      flickerSwitch(() => {
+        $("#who").textContent = name;
+        $("#bootlog").textContent = "";
+        show("loggingin");
+      }, runBootLog);
+    }, BLACK_MS));
   }
+
+  // Scroll the fake boot text, then flicker to the desktop.
+  function runBootLog() {
+    const log = $("#bootlog");
+    let i = 0;
+    const next = () => {
+      if (i >= BOOT_LINES.length) {
+        setTimeout(() => flickerSwitch(() => { show("desktop"); signingIn = false; }), END_HOLD_MS);
+        return;
+      }
+      const [text, wait, ok] = BOOT_LINES[i++];
+      setTimeout(() => {
+        const row = document.createElement("div");
+        row.textContent = text;
+        if (ok) {
+          const tag = document.createElement("span");
+          tag.className = "ok";
+          tag.textContent = "  OK";
+          row.appendChild(tag);
+        }
+        log.appendChild(row);
+        log.scrollTop = log.scrollHeight; // once the box is full, older lines scroll up
+        next();
+      }, wait);
+    };
+    setTimeout(next, 500);
+  }
+
   // Enter in the user name box jumps to the password box. Enter in the password box logs in.
   $("#user").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#pass").focus(); } });
   $("#stage").addEventListener("submit", (e) => { e.preventDefault(); logIn(); });
+
+  // START button toggles a small menu. Click anywhere else, or press Escape, to close it.
+  const startBtn = $("#start"), startMenu = $("#startmenu");
+  const setMenu = (open) => { startMenu.classList.toggle("on", open); startBtn.setAttribute("aria-expanded", open); };
+  startBtn.addEventListener("click", (e) => { e.stopPropagation(); setMenu(!startMenu.classList.contains("on")); });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#startmenu")) setMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
+
   $("#shutdown").addEventListener("click", () => {
+    setMenu(false);
     document.querySelectorAll(".win").forEach((w) => w.classList.remove("on"));
     $("#user").value = ""; $("#pass").value = "";
     show("login");
@@ -259,14 +313,25 @@
   document.querySelectorAll("[data-close]").forEach((b) =>
     b.addEventListener("click", () => b.closest(".win").classList.remove("on")));
 
-  // Drag windows by their title bar
+  // Drag windows by their title bar. Positions are stored as percentages of the desktop picture,
+  // so they stay put when the window is resized. Windows can't be dragged under the taskbar.
+  const dstage = $("#dstage");
   document.querySelectorAll(".win").forEach((w) => {
     const bar = w.querySelector(".bar");
     bar.addEventListener("pointerdown", (e) => {
       if (e.target.closest("button")) return;
+      e.preventDefault();
       raise(w);
-      const dx = e.clientX - w.offsetLeft, dy = e.clientY - w.offsetTop;
-      const move = (m) => { w.style.left = m.clientX - dx + "px"; w.style.top = m.clientY - dy + "px"; };
+      const r = dstage.getBoundingClientRect(), wr = w.getBoundingClientRect();
+      const dx = e.clientX - wr.left, dy = e.clientY - wr.top;
+      const maxX = 100 - (wr.width / r.width) * 100;
+      const maxY = Math.max(0, 91.6 - (wr.height / r.height) * 100); // taskbar starts at 91.6%
+      const move = (m) => {
+        const x = ((m.clientX - dx - r.left) / r.width) * 100;
+        const y = ((m.clientY - dy - r.top) / r.height) * 100;
+        w.style.left = Math.min(Math.max(x, 0), maxX) + "%";
+        w.style.top = Math.min(Math.max(y, 0), maxY) + "%";
+      };
       const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
       addEventListener("pointermove", move);
       addEventListener("pointerup", up);
