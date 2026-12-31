@@ -110,14 +110,28 @@
     .body p:last-child { margin-bottom:0; }
     #dstage .body a { color:#ff5757; }
 
-    /* START button (a clickable zone over the START in the art) and its menu */
-    #start { position:absolute; left:0; top:92.9%; width:12%; height:7.1%; }
-    #dstage #start:hover { background:rgba(255,255,255,.08); }
-    #startmenu { position:absolute; left:.7%; bottom:8.5%; min-width:15cqw; display:none; background:#1e1919;
-      border:.4cqw solid #4a705d; box-shadow:.6cqw .6cqw 0 rgba(0,0,0,.45); z-index:500; }
-    #startmenu.on { display:block; }
-    #dstage #startmenu button { display:block; width:100%; text-align:left; padding:1cqw 1.4cqw; text-transform:uppercase; }
-    #dstage #startmenu button:hover, #dstage #startmenu button:focus-visible { background:#004aad; outline:0; }
+    /* START button: startbutton.png sits exactly over the START drawn in desktop.png (x13, y1003 at full size). */
+    #start { position:absolute; left:.6771%; top:92.87%; width:10.625%; line-height:0; z-index:400; }
+    #start img { display:block; width:100%; height:auto; }
+    #dstage #start:hover img, #dstage #start[aria-expanded="true"] img { filter:brightness(1.18); }
+
+    /* Start panel: starttab.png with the logged-in person's details placed on top. It sits at x7, y416 (full size)
+       and tucks behind the taskbar, so its bottom 8px are clipped. Everything inside is placed as a percentage of
+       the panel (measured from your reference mock-up), so it all scales with it. */
+    #startpanel { position:absolute; left:.3646%; top:38.519%; width:24.375%; aspect-ratio:468 / 582; display:none; z-index:500;
+      clip-path:inset(0 0 1.375% 0); }
+    #startpanel.on { display:block; }
+    #startpanel img { display:block; }
+    #startpanel > .bg { width:100%; height:100%; }
+    #sp-profile { position:absolute; left:22.436%; top:61.34%; width:37.393%; height:auto; }   /* 350px picture shown at 175px */
+    #sp-level   { position:absolute; left:65.171%; top:61.512%; width:20.513%; height:auto; }  /* 96px clearance tile, full size */
+    #dstage #shutdown { position:absolute; left:22.65%; top:44.845%; width:73.718%; line-height:0; }
+    #shutdown img { width:100%; height:auto; }
+    #dstage #shutdown:hover img, #dstage #shutdown:focus-visible img { filter:brightness(1.3); }
+    /* Position text and name. --fit (set by the script) shrinks long text so it never runs out of its box. */
+    #sp-position, #sp-who { position:absolute; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1; color:#fff; }
+    #sp-position { left:22.436%; top:56.36%; width:74.8%; font-size:calc(1.112cqw * var(--fit, 1)); }
+    #sp-who { left:53.42%; top:92.53%; width:43.59%; font-size:calc(1.386cqw * var(--fit, 1)); }
     #clock { position:absolute; right:1.4%; top:93.2%; height:6.5%; display:flex; align-items:center; }
   </style>
 </head>
@@ -180,14 +194,22 @@
         <div class="body"><p>Tell people how to reach you here.</p></div>
       </div>
 
-      <div id="startmenu"><button id="shutdown">Log out</button></div>
-      <button id="start" aria-label="Start menu" aria-expanded="false"></button>
+      <div id="startpanel" role="dialog" aria-label="Start panel">
+        <img class="bg" src="background/desktop/starttab.png" alt="">
+        <button id="shutdown" aria-label="Shut down and log out"><img src="background/desktop/shutdownicon.png" alt=""></button>
+        <div id="sp-position"></div>
+        <img id="sp-profile" alt="Profile picture">
+        <img id="sp-level" alt="">
+        <div id="sp-who"></div>
+      </div>
+      <button id="start" aria-label="Start" aria-expanded="false"><img src="background/desktop/startbutton.png" alt=""></button>
       <span id="clock"></span>
     </div>
   </div>
 
   <div id="flicker"></div>
 
+<script src="characters.js"></script>
 <script>
   const $ = (s) => document.querySelector(s);
   const show = (id) => {
@@ -250,7 +272,9 @@
   function logIn() {
     if (signingIn) return;
     signingIn = true;
-    const name = ($("#user").value.trim() || "GUEST").toUpperCase().slice(0, 28);
+    currentUser = resolveUser($("#user").value);
+    applyUser(currentUser); // pictures start loading now, during the boot sequence
+    const name = currentUser.display.toUpperCase().slice(0, 28);
 
     // login -> (dark flicker) -> black -> (dark flicker) -> loggingin
     flickerSwitch(() => show("cut"), () => setTimeout(() => {
@@ -293,15 +317,51 @@
   $("#user").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#pass").focus(); } });
   $("#stage").addEventListener("submit", (e) => { e.preventDefault(); logIn(); });
 
-  // START button toggles a small menu. Click anywhere else, or press Escape, to close it.
-  const startBtn = $("#start"), startMenu = $("#startmenu");
-  const setMenu = (open) => { startMenu.classList.toggle("on", open); startBtn.setAttribute("aria-expanded", open); };
-  startBtn.addEventListener("click", (e) => { e.stopPropagation(); setMenu(!startMenu.classList.contains("on")); });
-  document.addEventListener("click", (e) => { if (!e.target.closest("#startmenu")) setMenu(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
+  // ---- Who is logged in -------------------------------------------------------------
+  // The character list lives in characters.js. If that file is missing, everyone is a guest.
+  const roster = typeof CHARACTERS !== "undefined" ? CHARACTERS : [];
+  const guest = typeof GUEST !== "undefined" ? GUEST : { profile: "guest.png", level: 1, position: "Guest" };
+  const nameKey = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, ""); // "Irwin.Crocky" and "irwin crocky" match
+  const PROFILE_DIR = "background/desktop/icons/prof/", LEVEL_DIR = "background/desktop/icons/";
+
+  function resolveUser(typed) {
+    const clean = typed.trim().replace(/\s+/g, " ");
+    const key = nameKey(clean);
+    const hit = key && roster.find((c) => c.names.some((n) => nameKey(n) === key));
+    if (hit) return { display: hit.display || hit.names[0], profile: hit.profile, level: hit.level, position: hit.position };
+    return { display: clean.slice(0, 24) || "Guest", profile: guest.profile, level: guest.level, position: guest.position };
+  }
+
+  let currentUser = resolveUser("");
+  function applyUser(u) {
+    const level = Math.min(5, Math.max(1, Math.round(u.level) || 1));
+    const pic = $("#sp-profile");
+    pic.onerror = () => { pic.onerror = null; pic.src = PROFILE_DIR + guest.profile; }; // missing picture -> guest picture
+    pic.src = PROFILE_DIR + u.profile;
+    $("#sp-level").src = LEVEL_DIR + "level" + level + ".png";
+    $("#sp-level").alt = "Clearance level " + level;
+    $("#sp-position").textContent = u.position;
+    $("#sp-who").textContent = u.display;
+  }
+  // Shrink text that is too long for its box (needs the panel to be showing so it can be measured).
+  function fitText(el) {
+    el.style.removeProperty("--fit");
+    if (el.scrollWidth > el.clientWidth) el.style.setProperty("--fit", Math.max(0.5, (el.clientWidth / el.scrollWidth) * 0.98));
+  }
+
+  // ---- START button and panel ---------------------------------------------------------
+  const startBtn = $("#start"), panel = $("#startpanel");
+  const setPanel = (open) => {
+    panel.classList.toggle("on", open);
+    startBtn.setAttribute("aria-expanded", open);
+    if (open) { fitText($("#sp-position")); fitText($("#sp-who")); }
+  };
+  startBtn.addEventListener("click", (e) => { e.stopPropagation(); setPanel(!panel.classList.contains("on")); });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#startpanel")) setPanel(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setPanel(false); });
 
   $("#shutdown").addEventListener("click", () => {
-    setMenu(false);
+    setPanel(false);
     document.querySelectorAll(".win").forEach((w) => w.classList.remove("on"));
     $("#user").value = ""; $("#pass").value = "";
     show("login");
