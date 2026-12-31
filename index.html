@@ -86,14 +86,13 @@
     #dstage button:focus-visible, #dstage a:focus-visible { outline:.25cqw solid #fff; outline-offset:.2cqw; }
 
     /* Desktop icons. Picture size is .icon img below (3.95cqw = half of the PNG's 7.9cqw full size). Each icon
-       sits in a slot as wide as the picture. */
-    .icons { position:absolute; left:1.6%; top:1.6%; width:3.95cqw; display:grid; grid-auto-rows:max-content; row-gap:1.6cqw; }
+       sits in a 7.9cqw-wide slot so the names have room. */
+    .icons { position:absolute; left:1.6%; top:1.6%; width:7.9cqw; display:grid; grid-auto-rows:max-content; row-gap:1.6cqw; }
     #dstage .icon { display:block; width:100%; text-align:center; }
     .icon img { display:block; width:3.95cqw; height:auto; margin:0 auto; }
-    /* Icon names. Size is font-size below: .6cqw is a quarter of the old 2.4cqw. The 10px part stops it going
-       unreadably small on small screens. */
-    .icon .label { display:block; margin-top:.4cqw; padding:.1cqw 0; font-size:max(.6cqw, 10px); text-transform:uppercase;
-      text-shadow:max(.1cqw, 1px) max(.1cqw, 1px) 0 #000; }
+    /* Icon names. Size is font-size below: 1.8cqw is three quarters of the original 2.4cqw. */
+    .icon .label { display:block; margin-top:.5cqw; padding:.2cqw 0 .1cqw; font-size:1.8cqw; text-transform:uppercase;
+      text-shadow:.12cqw .12cqw 0 #000; }
     #dstage .icon:hover .label, #dstage .icon:focus-visible .label { background:#004aad; text-shadow:none; }
     #dstage .icon:focus-visible { outline:0; }
 
